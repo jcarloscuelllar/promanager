@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Capturador de Campo por Claves</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warning: #d97706;
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.04);
+
+      /* Colores de Clasificación */
+      --c-na: #475569; --c-na-bg: #f1f5f9;
+      --c-ni: #e11d48; --c-ni-bg: #fff1f2;
+      --c-cd: #d97706; --c-cd-bg: #fffbeb;
+      --c-co: #7c3aed; --c-co-bg: #f5f3ff;
+      --c-nd: #2563eb; --c-nd-bg: #eff6ff;
+      --c-pr: #059669; --c-pr-bg: #ecfdf5;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding-bottom: 48px;
+    }
+
+    /* Header y Barra de Estado */
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-light);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 0 14px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0 8px;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+    }
+
+    .counter-pill {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #bfdbfe;
+      white-space: nowrap;
+    }
+
+    /* Barra de estado persistente: Calle y GPS */
+    .status-bar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      padding-bottom: 12px;
+    }
+
+    .status-chip {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      min-height: 44px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .status-chip:hover {
+      border-color: var(--border);
+      background: #fff;
+    }
+
+    .status-chip .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      font-weight: 700;
+      display: block;
+    }
+
+    .status-chip .value {
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 190px;
+      display: block;
+    }
+
+    .gps-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #94a3b8;
+      flex-shrink: 0;
+    }
+    .gps-dot.active { background: var(--success); box-shadow: 0 0 0 3px rgba(5,150,105,0.2); }
+    .gps-dot.loading { background: var(--warning); animation: pulse 1s infinite; }
+    .gps-dot.error { background: var(--danger); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    /* Selector de Modo (Tabs) */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: var(--radius);
+      margin: 14px 0;
+      gap: 4px;
+    }
+
+    .mode-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 11px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      min-height: 44px;
+      transition: all 0.2s ease;
+    }
+
+    .mode-tab.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border-light);
+      margin-bottom: 16px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* MODO RÁPIDO */
+    .quick-input-wrap {
+      position: relative;
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .quick-input {
+      width: 100%;
+      font-size: 1.35rem;
+      font-weight: 700;
+      padding: 14px 16px;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      min-height: 58px;
+    }
+
+    .quick-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+    }
+
+    .btn {
+      border: none;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 12px 16px;
+      cursor: pointer;
+      min-height: 46px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s, background 0.15s, opacity 0.15s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-whatsapp { background: #16a34a; color: #fff; }
+
+    /* Vista previa en vivo del parseo */
+    .live-preview {
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      background: var(--surface-alt);
+      border: 1px dashed var(--border);
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .live-preview.valid {
+      border-style: solid;
+      border-color: var(--success);
+      background: var(--success-soft);
+    }
+
+    .live-preview.street {
+      border-style: solid;
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .live-preview.invalid {
+      border-style: solid;
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    /* Chips de clasificación rápida */
+    .chips-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .chips-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .code-chip {
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 9px 8px;
+      cursor: pointer;
+      text-align: left;
+      min-height: 52px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: transform 0.1s, box-shadow 0.15s;
+    }
+
+    .code-chip:active { transform: scale(0.96); }
+    .code-chip strong { font-size: 1rem; line-height: 1.1; }
+    .code-chip span { font-size: 0.72rem; opacity: 0.9; line-height: 1.15; margin-top: 2px; }
+
+    .chip-NA { background: var(--c-na-bg); color: var(--c-na); border-color: #cbd5e1; }
+    .chip-NI { background: var(--c-ni-bg); color: var(--c-ni); border-color: #fecdd3; }
+    .chip-CD { background: var(--c-cd-bg); color: var(--c-cd); border-color: #fde68a; }
+    .chip-CO { background: var(--c-co-bg); color: var(--c-co); border-color: #ddd6fe; }
+    .chip-ND { background: var(--c-nd-bg); color: var(--c-nd); border-color: #bfdbfe; }
+    .chip-PR { background: var(--c-pr-bg); color: var(--c-pr); border-color: #a7f3d0; }
+
+    .syntax-help {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-light);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .syntax-pill {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-light);
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .syntax-pill code { font-weight: 700; color: var(--text); }
+
+    /* MODO A DETALLE */
+    .class-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .class-btn {
+      border: 2px solid var(--border-light);
+      background: var(--surface-alt);
+      border-radius: var(--radius-sm);
+      padding: 10px 6px;
+      cursor: pointer;
+      min-height: 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: all 0.15s;
+    }
+
+    .class-btn strong { font-size: 1.05rem; }
+    .class-btn span { font-size: 0.72rem; margin-top: 2px; line-height: 1.1; }
+
+    .class-btn.selected[data-code="NA"] { background: var(--c-na); color: #fff; border-color: var(--c-na); }
+    .class-btn.selected[data-code="NI"] { background: var(--c-ni); color: #fff; border-color: var(--c-ni); }
+    .class-btn.selected[data-code="CD"] { background: var(--c-cd); color: #fff; border-color: var(--c-cd); }
+    .class-btn.selected[data-code="CO"] { background: var(--c-co); color: #fff; border-color: var(--c-co); }
+    .class-btn.selected[data-code="ND"] { background: var(--c-nd); color: #fff; border-color: var(--c-nd); }
+    .class-btn.selected[data-code="PR"] { background: var(--c-pr); color: #fff; border-color: var(--c-pr); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .form-group.full { grid-column: 1 / -1; }
+
+    .form-group label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 1rem;
+      color: var(--text);
+      background: #fff;
+      min-height: 46px;
+      outline: none;
+    }
+
+    .form-control:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+    }
+
+    .form-control:disabled {
+      background: #e2e8f0;
+      color: #64748b;
+    }
+
+    .sn-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .sn-toggle {
+      padding: 0 14px;
+      min-height: 46px;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--border);
+      background: #fff;
+      font-weight: 800;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .sn-toggle.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    /* Sección condicional Prospecto */
+    .pr-box {
+      background: var(--c-pr-bg);
+      border: 2px solid #a7f3d0;
+      border-radius: var(--radius);
+      padding: 14px;
+      margin: 8px 0 14px;
+    }
+
+    .pr-box-title {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--c-pr);
+      margin: 0 0 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Base de datos y Exportación */
+    .db-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .db-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .export-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 480px) {
+      .export-bar { grid-template-columns: 1fr; }
+      .status-chip .value { max-width: 135px; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      min-width: 540px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      color: var(--text-muted);
+      position: sticky;
+      top: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 0.75rem;
+    }
+
+    .badge-NA { background: var(--c-na-bg); color: var(--c-na); }
+    .badge-NI { background: var(--c-ni-bg); color: var(--c-ni); }
+    .badge-CD { background: var(--c-cd-bg); color: var(--c-cd); }
+    .badge-CO { background: var(--c-co-bg); color: var(--c-co); }
+    .badge-ND { background: var(--c-nd-bg); color: var(--c-nd); }
+    .badge-PR { background: var(--c-pr-bg); color: var(--c-pr); }
+
+    .row-actions {
+      display: flex;
+      gap: 2px;
+      white-space: nowrap;
+    }
+
+    .btn-icon {
+      background: transparent;
+      border: none;
+      font-size: 0.98rem;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+    .btn-icon.edit:hover { background: var(--primary-soft); }
+    .btn-icon.del { color: var(--danger); }
+    .btn-icon.del:hover { background: var(--danger-soft); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+      overflow-y: auto;
+    }
+
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 460px;
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal h3 { margin: 0 0 12px; font-size: 1.05rem; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+
+    /* Toast con acción Undo */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: min(92vw, 400px);
+    }
+
+    .toast {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      animation: slideUp 0.2s ease;
+    }
+    .toast.success { background: #065f46; }
+    .toast.error { background: #991b1b; }
+
+    .toast-btn {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header y Barra de Estado Persistente -->
+  <header class="app-header">
+    <div class="container">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-icon">📍</div>
+          <span>Capturador de Campo</span>
+        </div>
+        <div class="counter-pill" id="todayCounter">0 hoy</div>
+      </div>
+
+      <div class="status-bar">
+        <div class="status-chip" id="btnEditStreet" title="Cambiar calle o colonia activa">
+          <span>🛣️</span>
+          <div>
+            <span class="label">Vialidad activa</span>
+            <span class="value" id="activeStreetDisplay">Sin definir</span>
+          </div>
+        </div>
+        <div class="status-chip" id="btnGpsStatus" title="Actualizar o editar GPS">
+          <span class="gps-dot" id="gpsDot"></span>
+          <div>
+            <span class="label">GPS</span>
+            <span class="value" id="gpsDisplay">Sin señal</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Selector de Modo -->
+    <div class="mode-tabs" role="tablist">
+      <button class="mode-tab active" id="tabQuick" data-mode="quick">⚡ Captura Rápida</button>
+      <button class="mode-tab" id="tabDetail" data-mode="detail">📝 A Detalle</button>
+    </div>
+
+    <!-- MODO 1: CAPTURA RÁPIDA -->
+    <section class="card" id="panelQuick">
+      <div class="quick-input-wrap">
+        <input
+          type="text"
+          id="quickInput"
+          class="quick-input"
+          placeholder="Ej: NA213, NA.Verde o #Calle..."
+          autocomplete="off"
+          autocapitalize="characters"
+        >
+        <button class="btn btn-primary" id="btnQuickSave">Guardar</button>
+      </div>
+
+      <!-- Vista previa en vivo del parseo -->
+      <div class="live-preview" id="livePreview">
+        <span style="color: var(--text-muted);">Escribe una clave para ver cómo se interpretará...</span>
+      </div>
+
+      <!-- Chips clicables de clasificaciones -->
+      <span class="chips-label">Claves (toca para insertar):</span>
+      <div class="chips-grid" id="quickChips"></div>
+
+      <!-- Ayuda de sintaxis -->
+      <div class="syntax-help">
+        <span class="syntax-pill" data-insert="#Calle "><code>#Calle Nombre</code> (Cambiar calle)</span>
+        <span class="syntax-pill" data-insert="NA213"><code>NA213</code> (Con número)</span>
+        <span class="syntax-pill" data-insert="NA.Verde"><code>NA.Verde</code> (Sin número)</span>
+      </div>
+    </section>
+
+    <!-- MODO 2: A DETALLE -->
+    <section class="card hidden" id="panelDetail">
+      <span class="chips-label">1. Selecciona Clasificación</span>
+      <div class="class-grid" id="detailClassGrid"></div>
+
+      <div class="form-grid">
+        <div class="form-group full">
+          <label for="detStreet">Calle / Vialidad</label>
+          <input type="text" id="detStreet" class="form-control" placeholder="Ej. Calle Américo Villarreal">
+        </div>
+
+        <div class="form-group">
+          <label for="detExt">Número Exterior</label>
+          <div class="sn-row">
+            <input type="text" id="detExt" class="form-control" placeholder="Ej. 213">
+            <button type="button" class="sn-toggle" id="btnToggleSN">SN</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="detInt">Número Interior (opcional)</label>
+          <input type="text" id="detInt" class="form-control" placeholder="Ej. A, Depto 2">
+        </div>
+
+        <div class="form-group">
+          <label for="detColonia">Colonia</label>
+          <input type="text" id="detColonia" class="form-control" placeholder="Ej. Unidad Nacional">
+        </div>
+
+        <div class="form-group">
+          <label for="detRef">Referencia / Fachada</label>
+          <input type="text" id="detRef" class="form-control" placeholder="Ej. Casa verde, portón negro">
+        </div>
+      </div>
+
+      <!-- Campos condicionales SOLO para Prospecto (PR) -->
+      <div class="pr-box hidden" id="prFieldsBox">
+        <p class="pr-box-title">🌟 Datos del Prospecto (PR)</p>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="detPhone">Teléfono / WhatsApp</label>
+            <input type="tel" id="detPhone" class="form-control" placeholder="Ej. 833 123 4567">
+          </div>
+          <div class="form-group">
+            <label for="detPackage">Paquete de preferencia</label>
+            <input type="text" id="detPackage" class="form-control" list="packageList" placeholder="Ej. Básico 100MB">
+            <datalist id="packageList">
+              <option value="Básico / Solo Internet">
+              <option value="Internet + TV">
+              <option value="Triple Play (Int + TV + Tel)">
+              <option value="Empresarial / Negocio">
+            </datalist>
+          </div>
+          <div class="form-group full">
+            <label for="detComments">Comentarios / Horario para contactar</label>
+            <textarea id="detComments" class="form-control" rows="2" placeholder="Ej. Pasar después de las 5pm"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coordenadas -->
+      <div class="form-grid" style="margin-bottom: 14px;">
+        <div class="form-group">
+          <label for="detLat">Latitud</label>
+          <input type="text" id="detLat" class="form-control" placeholder="Automática o manual">
+        </div>
+        <div class="form-group">
+          <label for="detLng">Longitud</label>
+          <div class="sn-row">
+            <input type="text" id="detLng" class="form-control" placeholder="Automática o manual">
+            <button type="button" class="btn btn-outline" id="btnDetailGps" title="Capturar GPS">📍</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-success" style="width: 100%; font-size: 1.05rem; min-height: 52px;" id="btnDetailNext">
+        Siguiente casa (Guardar) →
+      </button>
+    </section>
+
+    <!-- BASE DE DATOS Y EXPORTACIÓN -->
+    <section class="card">
+      <div class="db-header">
+        <h2>Registros guardados (<span id="totalCount">0</span>)</h2>
+        <button class="btn btn-danger" style="min-height: 36px; padding: 6px 12px; font-size: 0.8rem;" id="btnClearAll">
+          Limpiar todo
+        </button>
+      </div>
+
+      <div class="export-bar">
+        <button class="btn btn-primary" id="btnExportCsv">📥 Exportar CSV</button>
+        <button class="btn btn-whatsapp" id="btnWhatsapp">💬 WhatsApp</button>
+        <button class="btn btn-outline" id="btnCopyCsv">📋 Copiar CSV</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Hora</th>
+              <th>Clave</th>
+              <th>Calle / Num</th>
+              <th>Referencia / PR</th>
+              <th>GPS</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody">
+            <tr>
+              <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                Aún no hay registros capturados.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Editar Calle / Colonia -->
+  <div class="modal-backdrop hidden" id="streetModal">
+    <div class="modal">
+      <h3>Editar Vialidad y Colonia</h3>
+      <div class="form-group">
+        <label for="modalStreet">Calle / Vialidad activa</label>
+        <input type="text" id="modalStreet" class="form-control" placeholder="Ej. Calle Américo Villarreal">
+      </div>
+      <div class="form-group">
+        <label for="modalColonia">Colonia por defecto (opcional)</label>
+        <input type="text" id="modalColonia" class="form-control" placeholder="Ej. Unidad Nacional">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="btnCloseStreetModal">Cancelar</button>
+        <button class="btn btn-primary" id="btnSaveStreetModal">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal GPS -->
+  <div class="modal-backdrop hidden" id="gpsModal">
+    <div class="modal">
+      <h3>Coordenadas GPS</h3>
+      <div class="form-group">
+        <label for="modalLat">Latitud</label>
+        <input type="text" id="modalLat" class="form-control" placeholder="Ej. 22.247500">
+      </div>
+      <div class="form-group">
+        <label for="modalLng">Longitud</label>
+        <input type="text" id="modalLng" class="form-control" placeholder="Ej. -97.837400">
+      </div>
+      <button class="btn btn-outline" style="width: 100%;" id="btnRefreshGps">🔄 Obtener GPS automático ahora</button>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="btnCloseGpsModal">Cancelar</button>
+        <button class="btn btn-primary" id="btnSaveGpsModal">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Editar Registro -->
+  <div class="modal-backdrop hidden" id="editRecordModal">
+    <div class="modal">
+      <h3>Editar Registro</h3>
+      <input type="hidden" id="editRecordId">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="editCode">Clave</label>
+          <select id="editCode" class="form-control">
+            <option value="NA">NA - No Atendió</option>
+            <option value="NI">NI - No le interesa</option>
+            <option value="CD">CD - Casa deshabitada</option>
+            <option value="CO">CO - Tiene competencia</option>
+            <option value="ND">ND - No estaba quién decide</option>
+            <option value="PR">PR - Prospecto</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="editExt">Número Exterior</label>
+          <input type="text" id="editExt" class="form-control">
+        </div>
+        <div class="form-group full">
+          <label for="editStreet">Calle / Vialidad</label>
+          <input type="text" id="editStreet" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="editInt">Número Interior</label>
+          <input type="text" id="editInt" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="editColonia">Colonia</label>
+          <input type="text" id="editColonia" class="form-control">
+        </div>
+        <div class="form-group full">
+          <label for="editRef">Referencia</label>
+          <input type="text" id="editRef" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="editPhone">Teléfono (PR)</label>
+          <input type="tel" id="editPhone" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="editPkg">Paquete (PR)</label>
+          <input type="text" id="editPkg" class="form-control">
+        </div>
+        <div class="form-group full">
+          <label for="editComments">Comentarios (PR)</label>
+          <input type="text" id="editComments" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="editLat">Latitud</label>
+          <input type="text" id="editLat" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="editLng">Longitud</label>
+          <input type="text" id="editLng" class="form-control">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="btnCloseEditModal">Cancelar</button>
+        <button class="btn btn-primary" id="btnSaveEditModal">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de Toasts -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- CONFIGURACIÓN ---
+      const STORAGE_KEY = 'capturador_campo_records_v1';
+      const STATE_KEY = 'capturador_campo_state_v1';
+
+      const CLASSIFICATIONS = {
+        NA: { label: 'No Atendió', short: 'No atendió' },
+        NI: { label: 'No le interesa', short: 'No interesa' },
+        CD: { label: 'Casa deshabitada', short: 'Deshabitada' },
+        CO: { label: 'Tiene competencia', short: 'Competencia' },
+        ND: { label: 'No estaba quién decide', short: 'No decide' },
+        PR: { label: 'Prospecto', short: 'Prospecto' }
+      };
+
+      // --- ESTADO ---
+      let records = [];
+      let lastDeleted = null; // { record, index, timeoutId }
+      let appState = {
+        activeStreet: '',
+        activeColonia: '',
+        lat: '',
+        lng: '',
+        detailClass: 'NA',
+        detailSN: false
+      };
+
+      // --- REFERENCIAS DOM ---
+      const $ = (id) => document.getElementById(id);
+
+      const els = {
+        todayCounter: $('todayCounter'),
+        activeStreetDisplay: $('activeStreetDisplay'),
+        gpsDot: $('gpsDot'),
+        gpsDisplay: $('gpsDisplay'),
+        btnEditStreet: $('btnEditStreet'),
+        btnGpsStatus: $('btnGpsStatus'),
+
+        tabQuick: $('tabQuick'),
+        tabDetail: $('tabDetail'),
+        panelQuick: $('panelQuick'),
+        panelDetail: $('panelDetail'),
+
+        quickInput: $('quickInput'),
+        btnQuickSave: $('btnQuickSave'),
+        livePreview: $('livePreview'),
+        quickChips: $('quickChips'),
+
+        detailClassGrid: $('detailClassGrid'),
+        detStreet: $('detStreet'),
+        detExt: $('detExt'),
+        btnToggleSN: $('btnToggleSN'),
+        detInt: $('detInt'),
+        detColonia: $('detColonia'),
+        detRef: $('detRef'),
+        prFieldsBox: $('prFieldsBox'),
+        detPhone: $('detPhone'),
+        detPackage: $('detPackage'),
+        detComments: $('detComments'),
+        detLat: $('detLat'),
+        detLng: $('detLng'),
+        btnDetailGps: $('btnDetailGps'),
+        btnDetailNext: $('btnDetailNext'),
+
+        totalCount: $('totalCount'),
+        recordsBody: $('recordsBody'),
+        btnClearAll: $('btnClearAll'),
+        btnExportCsv: $('btnExportCsv'),
+        btnWhatsapp: $('btnWhatsapp'),
+        btnCopyCsv: $('btnCopyCsv'),
+
+        streetModal: $('streetModal'),
+        modalStreet: $('modalStreet'),
+        modalColonia: $('modalColonia'),
+        btnCloseStreetModal: $('btnCloseStreetModal'),
+        btnSaveStreetModal: $('btnSaveStreetModal'),
+
+        gpsModal: $('gpsModal'),
+        modalLat: $('modalLat'),
+        modalLng: $('modalLng'),
+        btnRefreshGps: $('btnRefreshGps'),
+        btnCloseGpsModal: $('btnCloseGpsModal'),
+        btnSaveGpsModal: $('btnSaveGpsModal'),
+
+        editRecordModal: $('editRecordModal'),
+        editRecordId: $('editRecordId'),
+        editCode: $('editCode'),
+        editExt: $('editExt'),
+        editStreet: $('editStreet'),
+        editInt: $('editInt'),
+        editColonia: $('editColonia'),
+        editRef: $('editRef'),
+        editPhone: $('editPhone'),
+        editPkg: $('editPkg'),
+        editComments: $('editComments'),
+        editLat: $('editLat'),
+        editLng: $('editLng'),
+        btnCloseEditModal: $('btnCloseEditModal'),
+        btnSaveEditModal: $('btnSaveEditModal'),
+
+        toastContainer: $('toastContainer')
+      };
+
+      // --- UTILIDADES ---
+      function getLocalIsoDate(date = new Date()) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function showToast(msg, type = 'normal', options = {}) {
+        const div = document.createElement('div');
+        div.className = `toast ${type}`;
+
+        const span = document.createElement('span');
+        span.textContent = msg;
+        div.appendChild(span);
+
+        if (options.actionLabel && typeof options.onAction === 'function') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'toast-btn';
+          btn.textContent = options.actionLabel;
+          btn.addEventListener('click', () => {
+            options.onAction();
+            div.remove();
+          });
+          div.appendChild(btn);
+        }
+
+        els.toastContainer.appendChild(div);
+        const duration = options.duration || 2800;
+        setTimeout(() => {
+          if (div.parentNode) div.remove();
+        }, duration);
+      }
+
+      function feedbackVibrate() {
+        if (navigator.vibrate) navigator.vibrate(40);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function loadStorage() {
+        try {
+          const savedRecs = localStorage.getItem(STORAGE_KEY);
+          if (savedRecs) {
+            const parsed = JSON.parse(savedRecs);
+            if (Array.isArray(parsed)) records = parsed;
+          }
+          const savedState = localStorage.getItem(STATE_KEY);
+          if (savedState) appState = { ...appState, ...JSON.parse(savedState) };
+        } catch (e) {
+          console.error('Error al cargar localStorage', e);
+          showToast('No se pudo leer el almacenamiento local', 'error');
+        }
+      }
+
+      function saveStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+          localStorage.setItem(STATE_KEY, JSON.stringify(appState));
+          return true;
+        } catch (e) {
+          console.error('Error al guardar localStorage', e);
+          showToast('Almacenamiento lleno o bloqueado: exporta tu CSV', 'error', { duration: 5000 });
+          return false;
+        }
+      }
+
+      // --- RENDER INICIAL DE BOTONES DE CLASIFICACIÓN ---
+      function renderClassButtons() {
+        els.quickChips.innerHTML = '';
+        els.detailClassGrid.innerHTML = '';
+
+        Object.entries(CLASSIFICATIONS).forEach(([code, info]) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `code-chip chip-${code}`;
+          chip.innerHTML = `<strong>${code}</strong><span>${info.short}</span>`;
+          chip.addEventListener('click', () => {
+            els.quickInput.value = code;
+            els.quickInput.focus();
+            updateLivePreview();
+          });
+          els.quickChips.appendChild(chip);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'class-btn';
+          btn.dataset.code = code;
+          btn.innerHTML = `<strong>${code}</strong><span>${info.short}</span>`;
+          btn.addEventListener('click', () => selectDetailClass(code));
+          els.detailClassGrid.appendChild(btn);
+        });
+      }
+
+      function selectDetailClass(code) {
+        appState.detailClass = code;
+        els.detailClassGrid.querySelectorAll('.class-btn').forEach(b => {
+          b.classList.toggle('selected', b.dataset.code === code);
+        });
+        els.prFieldsBox.classList.toggle('hidden', code !== 'PR');
+      }
+
+      // --- PARSEO EN TIEMPO REAL (MODO RÁPIDO) ---
+      function parseQuickInput(raw) {
+        const val = raw.trim();
+        if (!val) return { type: 'empty' };
+
+        if (val.startsWith('#')) {
+          const street = val.slice(1).trim();
+          if (!street) return { type: 'invalid', message: 'Escribe el nombre de la calle después de #' };
+          return { type: 'street', street };
+        }
+
+        const dotMatch = val.match(/^([A-Za-z]{2})\.(.*)$/);
+        if (dotMatch) {
+          const code = dotMatch[1].toUpperCase();
+          const ref = dotMatch[2].trim();
+          if (!CLASSIFICATIONS[code]) {
+            return { type: 'invalid', message: `Clave "${code}" no válida. Usa NA, NI, CD, CO, ND o PR.` };
+          }
+          if (!ref) return { type: 'invalid', message: 'Agrega una referencia después del punto (ej. NA.Verde)' };
+          return { type: 'record', code, numExt: 'SN', ref };
+        }
+
+        const numMatch = val.match(/^([A-Za-z]{2})\s*([0-9]+[A-Za-z0-9\-]*)$/);
+        if (numMatch) {
+          const code = numMatch[1].toUpperCase();
+          const numExt = numMatch[2].toUpperCase();
+          if (!CLASSIFICATIONS[code]) {
+            return { type: 'invalid', message: `Clave "${code}" no válida.` };
+          }
+          return { type: 'record', code, numExt, ref: '' };
+        }
+
+        return { type: 'invalid', message: 'Formato: #Calle..., NA213 o NA.Verde' };
+      }
+
+      function updateLivePreview() {
+        const parsed = parseQuickInput(els.quickInput.value);
+        els.livePreview.className = 'live-preview';
+
+        if (parsed.type === 'empty') {
+          els.livePreview.innerHTML = '<span style="color:var(--text-muted)">Escribe una clave para ver cómo se interpretará...</span>';
+        } else if (parsed.type === 'street') {
+          els.livePreview.classList.add('street');
+          els.livePreview.innerHTML = `<span>🛣️ <strong>Nueva calle:</strong> ${escapeHtml(parsed.street)}</span><span>Presiona Enter</span>`;
+        } else if (parsed.type === 'record') {
+          els.livePreview.classList.add('valid');
+          const info = CLASSIFICATIONS[parsed.code];
+          const refTxt = parsed.ref ? ` · Ref: <strong>${escapeHtml(parsed.ref)}</strong>` : '';
+          els.livePreview.innerHTML = `<span><span class="badge badge-${parsed.code}">${parsed.code}</span> ${info.label} · Ext: <strong>${escapeHtml(parsed.numExt)}</strong>${refTxt}</span>`;
+        } else {
+          els.livePreview.classList.add('invalid');
+          els.livePreview.innerHTML = `<span style="color:var(--danger)">⚠️ ${escapeHtml(parsed.message)}</span>`;
+        }
+      }
+
+      function handleQuickSubmit() {
+        const parsed = parseQuickInput(els.quickInput.value);
+        if (parsed.type === 'empty') return;
+
+        if (parsed.type === 'invalid') {
+          showToast(parsed.message, 'error');
+          return;
+        }
+
+        if (parsed.type === 'street') {
+          appState.activeStreet = parsed.street;
+          els.detStreet.value = parsed.street;
+          saveStorage();
+          updateStatusBar();
+          els.quickInput.value = '';
+          updateLivePreview();
+          feedbackVibrate();
+          showToast(`Calle activa: ${parsed.street}`, 'success');
+          return;
+        }
+
+        if (parsed.type === 'record') {
+          addRecord({
+            code: parsed.code,
+            street: appState.activeStreet || 'Sin calle',
+            numExt: parsed.numExt,
+            numInt: '',
+            colonia: appState.activeColonia || '',
+            ref: parsed.ref,
+            phone: '',
+            pkg: '',
+            comments: '',
+            lat: appState.lat,
+            lng: appState.lng
+          });
+          els.quickInput.value = '';
+          updateLivePreview();
+          els.quickInput.focus();
+        }
+      }
+
+      // --- MODO A DETALLE ---
+      function setSN(active) {
+        appState.detailSN = active;
+        els.btnToggleSN.classList.toggle('active', active);
+        if (active) {
+          els.detExt.value = 'SN';
+          els.detExt.disabled = true;
+        } else {
+          if (els.detExt.value === 'SN') els.detExt.value = '';
+          els.detExt.disabled = false;
+        }
+      }
+
+      function handleDetailSave() {
+        const street = els.detStreet.value.trim();
+        const numExt = appState.detailSN ? 'SN' : (els.detExt.value.trim() || 'SN');
+        const colonia = els.detColonia.value.trim();
+
+        if (!street) {
+          showToast('Ingresa la calle o vialidad', 'error');
+          els.detStreet.focus();
+          return;
+        }
+
+        appState.activeStreet = street;
+        appState.activeColonia = colonia;
+        appState.lat = els.detLat.value.trim();
+        appState.lng = els.detLng.value.trim();
+
+        const isPR = appState.detailClass === 'PR';
+
+        addRecord({
+          code: appState.detailClass,
+          street,
+          numExt,
+          numInt: els.detInt.value.trim(),
+          colonia,
+          ref: els.detRef.value.trim(),
+          phone: isPR ? els.detPhone.value.trim() : '',
+          pkg: isPR ? els.detPackage.value.trim() : '',
+          comments: isPR ? els.detComments.value.trim() : '',
+          lat: appState.lat,
+          lng: appState.lng
+        });
+
+        setSN(false);
+        els.detExt.value = '';
+        els.detInt.value = '';
+        els.detRef.value = '';
+        els.detPhone.value = '';
+        els.detPackage.value = '';
+        els.detComments.value = '';
+        updateStatusBar();
+        els.detExt.focus();
+      }
+
+      // --- REGISTROS ---
+      function addRecord(data) {
+        const now = new Date();
+        const record = {
+          id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          fecha: now.toLocaleDateString('es-MX'),
+          hora: now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
+          isoDate: getLocalIsoDate(now),
+          ...data
+        };
+        records.unshift(record);
+        if (!saveStorage()) {
+          records.shift();
+          return;
+        }
+        renderTable();
+        updateStatusBar();
+        feedbackVibrate();
+        showToast(`Guardado: ${record.code} ${record.numExt}`, 'success');
+      }
+
+      function openEditRecord(id) {
+        const rec = records.find(r => r.id === id);
+        if (!rec) return;
+
+        els.editRecordId.value = rec.id;
+        els.editCode.value = rec.code;
+        els.editExt.value = rec.numExt || '';
+        els.editStreet.value = rec.street || '';
+        els.editInt.value = rec.numInt || '';
+        els.editColonia.value = rec.colonia || '';
+        els.editRef.value = rec.ref || '';
+        els.editPhone.value = rec.phone || '';
+        els.editPkg.value = rec.pkg || '';
+        els.editComments.value = rec.comments || '';
+        els.editLat.value = rec.lat || '';
+        els.editLng.value = rec.lng || '';
+
+        els.editRecordModal.classList.remove('hidden');
+        els.editExt.focus();
+      }
+
+      function saveEditRecord() {
+        const id = els.editRecordId.value;
+        const idx = records.findIndex(r => r.id === id);
+        if (idx === -1) return;
+
+        const street = els.editStreet.value.trim();
+        if (!street) {
+          showToast('La calle no puede quedar vacía', 'error');
+          return;
+        }
+
+        const prev = { ...records[idx] };
+        records[idx] = {
+          ...prev,
+          code: els.editCode.value,
+          numExt: els.editExt.value.trim() || 'SN',
+          street,
+          numInt: els.editInt.value.trim(),
+          colonia: els.editColonia.value.trim(),
+          ref: els.editRef.value.trim(),
+          phone: els.editPhone.value.trim(),
+          pkg: els.editPkg.value.trim(),
+          comments: els.editComments.value.trim(),
+          lat: els.editLat.value.trim(),
+          lng: els.editLng.value.trim()
+        };
+
+        if (!saveStorage()) {
+          records[idx] = prev;
+          return;
+        }
+
+        els.editRecordModal.classList.add('hidden');
+        renderTable();
+        updateStatusBar();
+        showToast('Registro actualizado', 'success');
+      }
+
+      function deleteRecord(id) {
+        const idx = records.findIndex(r => r.id === id);
+        if (idx === -1) return;
+
+        const [removed] = records.splice(idx, 1);
+        if (!saveStorage()) {
+          records.splice(idx, 0, removed);
+          return;
+        }
+
+        if (lastDeleted && lastDeleted.timeoutId) {
+          clearTimeout(lastDeleted.timeoutId);
+        }
+
+        lastDeleted = {
+          record: removed,
+          index: idx,
+          timeoutId: setTimeout(() => {
+            lastDeleted = null;
+          }, 6000)
+        };
+
+        renderTable();
+        updateStatusBar();
+
+        showToast(`Eliminado: ${removed.code} ${removed.numExt}`, 'normal', {
+          duration: 6000,
+          actionLabel: 'Deshacer',
+          onAction: () => {
+            if (!lastDeleted) return;
+            const targetIdx = Math.min(lastDeleted.index, records.length);
+            records.splice(targetIdx, 0, lastDeleted.record);
+            clearTimeout(lastDeleted.timeoutId);
+            lastDeleted = null;
+            saveStorage();
+            renderTable();
+            updateStatusBar();
+            showToast('Registro restaurado', 'success');
+          }
+        });
+      }
+
+      function renderTable() {
+        els.totalCount.textContent = records.length;
+        if (records.length === 0) {
+          els.recordsBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Aún no hay registros capturados.</td></tr>';
+          return;
+        }
+
+        els.recordsBody.innerHTML = records.map(r => {
+          const extra = [
+            r.ref,
+            r.phone ? `Tel: ${r.phone}` : '',
+            r.pkg ? `Paq: ${r.pkg}` : '',
+            r.comments
+          ].filter(Boolean).join(' · ');
+
+          const gpsShort = (r.lat && r.lng) ? `${Number(r.lat).toFixed(4)}, ${Number(r.lng).toFixed(4)}` : '—';
+
+          return `
+            <tr>
+              <td>${escapeHtml(r.hora)}</td>
+              <td><span class="badge badge-${r.code}">${escapeHtml(r.code)}</span></td>
+              <td><strong>${escapeHtml(r.numExt)}</strong>${r.numInt ? ' int ' + escapeHtml(r.numInt) : ''}<br><span style="color:var(--text-muted)">${escapeHtml(r.street)}</span></td>
+              <td>${escapeHtml(extra || '—')}</td>
+              <td style="font-size:0.75rem;color:var(--text-muted)">${escapeHtml(gpsShort)}</td>
+              <td>
+                <div class="row-actions">
+                  <button class="btn-icon edit" data-edit="${r.id}" title="Editar">✏️</button>
+                  <button class="btn-icon del" data-del="${r.id}" title="Eliminar">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        els.recordsBody.querySelectorAll('[data-edit]').forEach(btn => {
+          btn.addEventListener('click', () => openEditRecord(btn.dataset.edit));
+        });
+        els.recordsBody.querySelectorAll('[data-del]').forEach(btn => {
+          btn.addEventListener('click', () => deleteRecord(btn.dataset.del));
+        });
+      }
+
+      function updateStatusBar() {
+        const todayIso = getLocalIsoDate();
+        const todayCount = records.filter(r => r.isoDate === todayIso).length;
+        els.todayCounter.textContent = `${todayCount} hoy`;
+        els.activeStreetDisplay.textContent = appState.activeStreet || 'Sin definir';
+
+        if (appState.lat && appState.lng) {
+          els.gpsDot.className = 'gps-dot active';
+          els.gpsDisplay.textContent = `${Number(appState.lat).toFixed(4)}, ${Number(appState.lng).toFixed(4)}`;
+        } else {
+          els.gpsDot.className = 'gps-dot';
+          els.gpsDisplay.textContent = 'Sin señal';
+        }
+      }
+
+      // --- GPS ---
+      let gpsWatchId = null;
+
+      function startGpsTracking() {
+        if (!navigator.geolocation) {
+          els.gpsDot.className = 'gps-dot error';
+          els.gpsDisplay.textContent = 'No soportado';
+          return;
+        }
+
+        els.gpsDot.className = 'gps-dot loading';
+        els.gpsDisplay.textContent = 'Ubicando...';
+
+        if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
+
+        gpsWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            appState.lat = pos.coords.latitude.toFixed(6);
+            appState.lng = pos.coords.longitude.toFixed(6);
+            els.detLat.value = appState.lat;
+            els.detLng.value = appState.lng;
+            els.modalLat.value = appState.lat;
+            els.modalLng.value = appState.lng;
+            updateStatusBar();
+          },
+          () => {
+            els.gpsDot.className = 'gps-dot error';
+            els.gpsDisplay.textContent = 'Sin permiso';
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+        );
+      }
+
+      function requestGPS(silent = false) {
+        if (!navigator.geolocation) {
+          if (!silent) showToast('Geolocalización no soportada', 'error');
+          return;
+        }
+        els.gpsDot.className = 'gps-dot loading';
+        els.gpsDisplay.textContent = 'Ubicando...';
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            appState.lat = pos.coords.latitude.toFixed(6);
+            appState.lng = pos.coords.longitude.toFixed(6);
+            els.detLat.value = appState.lat;
+            els.detLng.value = appState.lng;
+            els.modalLat.value = appState.lat;
+            els.modalLng.value = appState.lng;
+            saveStorage();
+            updateStatusBar();
+            if (!silent) showToast('GPS actualizado', 'success');
+          },
+          () => {
+            els.gpsDot.className = 'gps-dot error';
+            els.gpsDisplay.textContent = 'Sin permiso';
+            if (!silent) showToast('No se pudo obtener el GPS', 'error');
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+      }
+
+      // --- EXPORTACIÓN ---
+      function buildCSV() {
+        const headers = ['Fecha', 'Hora', 'Clave', 'Clasificacion', 'Calle', 'NumExt', 'NumInt', 'Colonia', 'Referencia', 'Telefono', 'Paquete', 'Comentarios', 'Latitud', 'Longitud'];
+        const csvEscape = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
+        const rows = records.slice().reverse().map(r => [
+          r.fecha, r.hora, r.code, CLASSIFICATIONS[r.code]?.label || '',
+          r.street, r.numExt, r.numInt, r.colonia, r.ref,
+          r.phone, r.pkg, r.comments, r.lat, r.lng
+        ].map(csvEscape).join(','));
+        return '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      }
+
+      function downloadCSV() {
+        if (records.length === 0) return showToast('No hay registros para exportar', 'error');
+        const blob = new Blob([buildCSV()], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `captura_campo_${getLocalIsoDate()}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV descargado', 'success');
+      }
+
+      function copyCSV() {
+        if (records.length === 0) return showToast('No hay registros para copiar', 'error');
+        const text = buildCSV().replace(/^\uFEFF/, '');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('CSV copiado al portapapeles', 'success'));
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast('CSV copiado al portapapeles', 'success');
+        }
+      }
+
+      function shareWhatsApp() {
+        if (records.length === 0) return showToast('No hay registros para enviar', 'error');
+        const lines = records.slice().reverse().map(r => {
+          let line = `• [${r.code}] ${r.street} #${r.numExt}`;
+          if (r.ref) line += ` (${r.ref})`;
+          if (r.phone) line += ` | Tel: ${r.phone}`;
+          if (r.pkg) line += ` | ${r.pkg}`;
+          return line;
+        });
+        const msg = `*Reporte de Campo* (${records.length} registros)\n\n` + lines.join('\n');
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+      }
+
+      // --- EVENTOS ---
+      function bindEvents() {
+        const setMode = (mode) => {
+          const isQuick = mode === 'quick';
+          els.tabQuick.classList.toggle('active', isQuick);
+          els.tabDetail.classList.toggle('active', !isQuick);
+          els.panelQuick.classList.toggle('hidden', !isQuick);
+          els.panelDetail.classList.toggle('hidden', isQuick);
+          if (isQuick) els.quickInput.focus();
+          else {
+            els.detStreet.value = appState.activeStreet;
+            els.detColonia.value = appState.activeColonia;
+            els.detLat.value = appState.lat;
+            els.detLng.value = appState.lng;
+          }
+        };
+        els.tabQuick.addEventListener('click', () => setMode('quick'));
+        els.tabDetail.addEventListener('click', () => setMode('detail'));
+
+        els.quickInput.addEventListener('input', updateLivePreview);
+        els.quickInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleQuickSubmit();
+          }
+        });
+        els.btnQuickSave.addEventListener('click', handleQuickSubmit);
+
+        document.querySelectorAll('.syntax-pill').forEach(pill => {
+          pill.addEventListener('click', () => {
+            els.quickInput.value = pill.dataset.insert;
+            els.quickInput.focus();
+            updateLivePreview();
+          });
+        });
+
+        els.btnToggleSN.addEventListener('click', () => setSN(!appState.detailSN));
+        els.btnDetailGps.addEventListener('click', () => requestGPS(false));
+        els.btnDetailNext.addEventListener('click', handleDetailSave);
+
+        els.btnExportCsv.addEventListener('click', downloadCSV);
+        els.btnCopyCsv.addEventListener('click', copyCSV);
+        els.btnWhatsapp.addEventListener('click', shareWhatsApp);
+        els.btnClearAll.addEventListener('click', () => {
+          if (records.length === 0) return;
+          if (confirm('¿Seguro que deseas borrar todos los registros guardados?')) {
+            records = [];
+            saveStorage();
+            renderTable();
+            updateStatusBar();
+            showToast('Base de datos limpiada');
+          }
+        });
+
+        // Modal Calle
+        els.btnEditStreet.addEventListener('click', () => {
+          els.modalStreet.value = appState.activeStreet;
+          els.modalColonia.value = appState.activeColonia;
+          els.streetModal.classList.remove('hidden');
+          els.modalStreet.focus();
+        });
+        els.btnCloseStreetModal.addEventListener('click', () => els.streetModal.classList.add('hidden'));
+        els.btnSaveStreetModal.addEventListener('click', () => {
+          appState.activeStreet = els.modalStreet.value.trim();
+          appState.activeColonia = els.modalColonia.value.trim();
+          els.detStreet.value = appState.activeStreet;
+          els.detColonia.value = appState.activeColonia;
+          saveStorage();
+          updateStatusBar();
+          els.streetModal.classList.add('hidden');
+          showToast('Vialidad actualizada', 'success');
+        });
+
+        // Modal GPS
+        els.btnGpsStatus.addEventListener('click', () => {
+          els.modalLat.value = appState.lat;
+          els.modalLng.value = appState.lng;
+          els.gpsModal.classList.remove('hidden');
+        });
+        els.btnRefreshGps.addEventListener('click', () => requestGPS(false));
+        els.btnCloseGpsModal.addEventListener('click', () => els.gpsModal.classList.add('hidden'));
+        els.btnSaveGpsModal.addEventListener('click', () => {
+          appState.lat = els.modalLat.value.trim();
+          appState.lng = els.modalLng.value.trim();
+          els.detLat.value = appState.lat;
+          els.detLng.value = appState.lng;
+          saveStorage();
+          updateStatusBar();
+          els.gpsModal.classList.add('hidden');
+          showToast('Coordenadas guardadas', 'success');
+        });
+
+        // Modal Editar Registro
+        els.btnCloseEditModal.addEventListener('click', () => els.editRecordModal.classList.add('hidden'));
+        els.btnSaveEditModal.addEventListener('click', saveEditRecord);
+      }
+
+      // --- INICIALIZACIÓN ---
+      loadStorage();
+      renderClassButtons();
+      selectDetailClass(appState.detailClass || 'NA');
+      updateStatusBar();
+      renderTable();
+      bindEvents();
+      startGpsTracking();
+      els.quickInput.focus();
+    })();
+  </script>
+</body>
+</html>
