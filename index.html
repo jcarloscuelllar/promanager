@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#2563eb">
   <title>Capturador de Campo por Claves</title>
   <style>
     :root {
@@ -1692,6 +1694,9 @@
       bindEvents();
       startGpsTracking();
       els.quickInput.focus();
+
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); }); }
     })();
   </script>
 </body>
